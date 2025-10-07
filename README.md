@@ -292,9 +292,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## 📧 Contact
 
-Your Name - [@yourtwitter](https://twitter.com/yourtwitter)
-
-Project Link: [https://github.com/riazraja/documind-ai](https://github.com/riazraja112/documind-ai)
+Project Link: [https://github.com/riazraja1122/documind-ai](https://github.com/riazraja1122/documind-ai)
 
 ---
 
