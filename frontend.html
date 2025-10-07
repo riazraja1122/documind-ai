@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DocuMind AI - Intelligent Document Assistant</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+        
+        .sidebar {
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 2px 0 8px rgba(0, 0, 0, 0.1);
+        }
+        
+        @media (max-width: 1024px) {
+            .sidebar.hidden-mobile {
+                transform: translateX(-100%);
+            }
+        }
+        
+        .chat-item {
+            transition: all 0.2s ease;
+            border-left: 3px solid transparent;
+        }
+        
+        .chat-item:hover {
+            background: #2d3748;
+            border-left-color: #4299e1;
+            transform: translateX(2px);
+        }
+        
+        .mode-tab {
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border-bottom: 3px solid transparent;
+        }
+        
+        .mode-tab:hover {
+            background: #f7fafc;
+            border-bottom-color: #cbd5e0;
+        }
+        
+        .mode-tab.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-bottom-color: #5a67d8;
+            box-shadow: 0 4px 6px rgba(102, 126, 234, 0.3);
+        }
+        
+        .loading {
+            border-top-color: transparent;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .message-fade-in {
+            animation: fadeIn 0.3s ease-out;
+        }
+        
+        pre code {
+            display: block;
+            padding: 1.5rem;
+            overflow-x: auto;
+            font-size: 0.875rem;
+            line-height: 1.5;
+            font-family: 'Fira Code', 'Monaco', 'Menlo', monospace;
+        }
+        
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        /* Dark Mode */
+        body.dark {
+            background: #0f172a;
+            color: #f1f5f9;
+        }
+        body.dark .glass-effect {
+            background: rgba(30, 41, 59, 0.95);
+            border-color: rgba(71, 85, 105, 0.3);
+        }
+        body.dark .bg-white { background: #1e293b; }
+        body.dark .bg-gray-50 { background: #0f172a; }
+        body.dark .bg-gray-100 { background: #334155; }
+        body.dark .text-gray-800 { color: #f1f5f9; }
+        body.dark .text-gray-600 { color: #cbd5e1; }
+        body.dark .text-gray-700 { color: #e2e8f0; }
+        body.dark .border-gray-200 { border-color: #334155; }
+        body.dark input, body.dark textarea, body.dark select {
+            background: #334155;
+            color: #f1f5f9;
+            border-color: #475569;
+        }
+        body.dark .mode-tab:hover {
+            background: #334155;
+            border-bottom-color: #475569;
+        }
+        
+        .stat-card {
+            transition: transform 0.2s ease;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-2px);
+        }
+        
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        
+        body.dark ::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        
+        body.dark ::-webkit-scrollbar-thumb {
+            background: #475569;
+        }
+        
+        body.dark ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 h-screen overflow-hidden">
+    <div class="flex h-screen">
+        <!-- Sidebar -->
+        <div id="sidebar" class="sidebar w-80 bg-gradient-to-b from-gray-900 via-gray-800 to-gray-900 text-white flex flex-col">
+            <!-- Header -->
+            <div class="p-6 border-b border-gray-700">
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <h2 class="font-bold text-xl bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent">DocuMind AI</h2>
+                        <p class="text-xs text-gray-400 mt-1">Intelligent Assistant</p>
+                    </div>
+                    <button onclick="toggleDarkMode()" class="p-2 hover:bg-gray-700 rounded-lg transition-colors" title="Toggle Theme">
+                        <span id="darkModeIcon" class="text-xl">🌙</span>
+                    </button>
+                </div>
+                <button onclick="newChat()" class="w-full gradient-bg hover:opacity-90 text-white py-3 px-4 rounded-xl font-medium shadow-lg transition-all hover:shadow-xl">
+                    <span class="text-lg">✨</span> New Conversation
+                </button>
+            </div>
+
+            <!-- Chat History -->
+            <div class="flex-1 overflow-y-auto p-4">
+                <div class="text-xs text-gray-400 mb-3 px-2 uppercase tracking-wider font-semibold">Recent Chats</div>
+                <div id="chatHistory" class="space-y-2"></div>
+            </div>
+
+            <!-- Model Selection -->
+            <div class="p-4 border-t border-gray-700 bg-gray-900/50">
+                <label class="text-xs text-gray-400 block mb-2 uppercase tracking-wider font-semibold">AI Model</label>
+                <select id="modelSelect" class="w-full bg-gray-800 text-white p-3 rounded-lg border border-gray-700 text-sm hover:border-gray-600 focus:border-blue-500 focus:outline-none transition-colors">
+                    <option value="llama3.1:latest">🦙 Llama 3.1</option>
+                    <option value="mistral:latest">⚡ Mistral</option>
+                    <option value="qwen3:latest">🔮 Qwen 3</option>
+                    <option value="gemma2:9b">💎 Gemma 2</option>
+                    <option value="deepseek-r1:latest">🧠 DeepSeek R1</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="flex-1 flex flex-col">
+            <!-- Top Bar -->
+            <div class="glass-effect border-b border-gray-200 p-4 flex items-center justify-between shadow-sm">
+                <div class="flex items-center gap-3">
+                    <button onclick="toggleSidebar()" class="lg:hidden p-2 hover:bg-gray-100 rounded-lg transition-colors">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+                        </svg>
+                    </button>
+                    <div>
+                        <h1 class="text-2xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">DocuMind AI</h1>
+                        <p class="text-xs text-gray-500 mt-0.5">Powered by Advanced Language Models</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="hidden md:flex items-center gap-2 px-4 py-2 bg-green-50 text-green-700 rounded-lg text-sm font-medium">
+                        <span class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
+                        Online
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mode Tabs -->
+            <div class="glass-effect border-b border-gray-200 px-6 pt-4">
+                <div class="flex gap-1">
+                    <div onclick="switchMode('rag')" id="tab-rag" class="mode-tab active flex-1 py-3 px-6 rounded-t-xl text-center font-semibold cursor-pointer">
+                        <span class="text-lg">📚</span> Document Analysis
+                    </div>
+                    <div onclick="switchMode('direct')" id="tab-direct" class="mode-tab flex-1 py-3 px-6 rounded-t-xl text-center font-semibold cursor-pointer">
+                        <span class="text-lg">💡</span> Direct Chat
+                    </div>
+                    <div onclick="switchMode('web')" id="tab-web" class="mode-tab flex-1 py-3 px-6 rounded-t-xl text-center font-semibold cursor-pointer">
+                        <span class="text-lg">🌐</span> Web Research
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex-1 flex overflow-hidden">
+                <!-- RAG Sidebar -->
+                <div id="ragSidebar" class="w-80 glass-effect border-r border-gray-200 p-6 overflow-y-auto">
+                    <h2 class="font-bold text-lg mb-5 text-gray-800">Document Library</h2>
+                    
+                    <div class="mb-6">
+                        <label class="block text-sm font-semibold text-gray-700 mb-3">Upload PDF Document</label>
+                        <input type="file" id="pdfFile" accept=".pdf" class="hidden">
+                        <button onclick="document.getElementById('pdfFile').click()" class="w-full bg-blue-600 text-white py-3 px-4 rounded-xl hover:bg-blue-700 font-medium shadow-md hover:shadow-lg transition-all">
+                            <span class="text-lg">📄</span> Select PDF File
+                        </button>
+                        <div id="pdfStatus" class="mt-3 text-xs"></div>
+                    </div>
+
+                    <div class="mb-6">
+                        <label class="block text-sm font-semibold text-gray-700 mb-3">Index Website Content</label>
+                        <input type="text" id="websiteUrl" placeholder="https://example.com" class="w-full p-3 border border-gray-300 rounded-xl text-sm mb-3 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
+                        <button onclick="ingestWebsite()" class="w-full bg-green-600 text-white py-3 px-4 rounded-xl hover:bg-green-700 font-medium shadow-md hover:shadow-lg transition-all">
+                            <span class="text-lg">🔗</span> Ingest Website
+                        </button>
+                        <div id="websiteStatus" class="mt-3 text-xs"></div>
+                    </div>
+
+                    <div class="stat-card bg-gradient-to-br from-blue-50 to-indigo-50 rounded-xl p-5 shadow-sm border border-blue-100">
+                        <div class="flex items-center justify-between mb-2">
+                            <div class="text-xs font-semibold text-blue-700 uppercase tracking-wider">Documents Indexed</div>
+                            <span class="text-2xl">📊</span>
+                        </div>
+                        <div class="text-3xl font-bold text-blue-600"><span id="totalChunks">0</span></div>
+                        <div class="text-xs text-blue-600 mt-2 font-medium">knowledge chunks</div>
+                    </div>
+
+                    <button onclick="resetDatabase()" class="w-full mt-6 bg-red-600 text-white py-3 px-4 rounded-xl hover:bg-red-700 font-medium shadow-md hover:shadow-lg transition-all">
+                        <span class="text-lg">🗑️</span> Clear All Documents
+                    </button>
+                </div>
+
+                <!-- Chat Area -->
+                <div class="flex-1 flex flex-col">
+                    <!-- Mode Description -->
+                    <div id="modeDescription" class="bg-gradient-to-r from-blue-50 to-indigo-50 border-b border-blue-200 p-4 text-sm">
+                        <div class="max-w-4xl mx-auto flex items-center gap-3">
+                            <span class="text-2xl">ℹ️</span>
+                            <div>
+                                <strong class="text-blue-900">Document Analysis Mode:</strong>
+                                <span class="text-blue-700"> Upload documents and ask intelligent questions about their content.</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Messages -->
+                    <div id="chatMessages" class="flex-1 overflow-y-auto p-6 bg-gradient-to-br from-gray-50 to-blue-50">
+                        <div class="max-w-4xl mx-auto">
+                            <div class="text-center py-16">
+                                <div class="text-7xl mb-6">📚</div>
+                                <h2 class="text-3xl font-bold text-gray-800 mb-3">Document Analysis Mode</h2>
+                                <p class="text-gray-600 text-lg">Upload documents to unlock intelligent insights</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Input Area -->
+                    <div class="border-t border-gray-200 p-6 glass-effect shadow-lg">
+                        <div class="max-w-4xl mx-auto">
+                            <div class="flex gap-3">
+                                <input 
+                                    type="text" 
+                                    id="chatInput" 
+                                    placeholder="Ask a question..." 
+                                    class="flex-1 p-4 border-2 border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all shadow-sm"
+                                    onkeypress="if(event.key==='Enter') sendMessage()">
+                                <button onclick="sendMessage()" class="gradient-bg text-white px-8 py-4 rounded-xl hover:opacity-90 font-semibold shadow-lg hover:shadow-xl transition-all">
+                                    <span class="text-lg">✨</span> Send
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8000';
+        let currentMode = 'rag';
+        let currentModel = 'llama3.1:latest';
+        let currentChatId = null;
+        let currentMessages = [];
+        let chatTitle = '';
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            loadChatHistory();
+            loadStats();
+            initDarkMode();
+            
+            document.getElementById('pdfFile').addEventListener('change', handlePDFUpload);
+            document.getElementById('modelSelect').addEventListener('change', (e) => {
+                currentModel = e.target.value;
+            });
+        });
+
+        // Dark Mode
+        function initDarkMode() {
+            const darkMode = localStorage.getItem('darkMode') === 'true';
+            if (darkMode) {
+                document.body.classList.add('dark');
+                document.getElementById('darkModeIcon').textContent = '☀️';
+            }
+        }
+
+        function toggleDarkMode() {
+            document.body.classList.toggle('dark');
+            const isDark = document.body.classList.contains('dark');
+            localStorage.setItem('darkMode', isDark);
+            document.getElementById('darkModeIcon').textContent = isDark ? '☀️' : '🌙';
+        }
+
+        function generateChatId() {
+            return 'chat_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+        }
+
+        function generateChatTitle(firstMessage) {
+            return firstMessage.substring(0, 50) + (firstMessage.length > 50 ? '...' : '');
+        }
+
+        function switchMode(mode) {
+            currentMode = mode;
+            
+            document.querySelectorAll('.mode-tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.getElementById(`tab-${mode}`).classList.add('active');
+            
+            const ragSidebar = document.getElementById('ragSidebar');
+            const modeDesc = document.getElementById('modeDescription');
+            
+            if (mode === 'rag') {
+                ragSidebar.style.display = 'block';
+                modeDesc.innerHTML = `
+                    <div class="max-w-4xl mx-auto flex items-center gap-3">
+                        <span class="text-2xl">📚</span>
+                        <div>
+                            <strong class="text-blue-900">Document Analysis Mode:</strong>
+                            <span class="text-blue-700"> Upload PDFs and websites to extract insights and answer questions.</span>
+                        </div>
+                    </div>
+                `;
+                modeDesc.className = 'bg-gradient-to-r from-blue-50 to-indigo-50 border-b border-blue-200 p-4 text-sm';
+            } else {
+                ragSidebar.style.display = 'none';
+                
+                if (mode === 'direct') {
+                    modeDesc.innerHTML = `
+                        <div class="max-w-4xl mx-auto flex items-center gap-3">
+                            <span class="text-2xl">💡</span>
+                            <div>
+                                <strong class="text-green-900">Direct Chat Mode:</strong>
+                                <span class="text-green-700"> Engage in conversation using the AI's extensive knowledge base.</span>
+                            </div>
+                        </div>
+                    `;
+                    modeDesc.className = 'bg-gradient-to-r from-green-50 to-emerald-50 border-b border-green-200 p-4 text-sm';
+                } else {
+                    modeDesc.innerHTML = `
+                        <div class="max-w-4xl mx-auto flex items-center gap-3">
+                            <span class="text-2xl">🌐</span>
+                            <div>
+                                <strong class="text-orange-900">Web Research Mode:</strong>
+                                <span class="text-orange-700"> Access real-time information and current events from the internet.</span>
+                            </div>
+                        </div>
+                    `;
+                    modeDesc.className = 'bg-gradient-to-r from-orange-50 to-amber-50 border-b border-orange-200 p-4 text-sm';
+                }
+            }
+            
+            const input = document.getElementById('chatInput');
+            if (mode === 'rag') input.placeholder = 'Ask about your documents...';
+            else if (mode === 'direct') input.placeholder = 'Ask me anything...';
+            else input.placeholder = 'Search the web...';
+            
+            loadChatHistory();
+            newChat();
+        }
+
+        function newChat() {
+            currentChatId = null;
+            currentMessages = [];
+            chatTitle = '';
+            
+            const chatDiv = document.getElementById('chatMessages');
+            const icons = { rag: '📚', direct: '💡', web: '🌐' };
+            const titles = { rag: 'Document Analysis Mode', direct: 'Direct Chat Mode', web: 'Web Research Mode' };
+            const descriptions = { 
+                rag: 'Upload documents to unlock intelligent insights',
+                direct: 'Ask me anything you want to know',
+                web: 'Search for the latest information'
+            };
+            
+            const bgGradients = {
+                rag: 'from-gray-50 to-blue-50',
+                direct: 'from-gray-50 to-green-50',
+                web: 'from-gray-50 to-orange-50'
+            };
+            
+            chatDiv.className = `flex-1 overflow-y-auto p-6 bg-gradient-to-br ${bgGradients[currentMode]}`;
+            
+            chatDiv.innerHTML = `
+                <div class="max-w-4xl mx-auto">
+                    <div class="text-center py-16">
+                        <div class="text-7xl mb-6">${icons[currentMode]}</div>
+                        <h2 class="text-3xl font-bold text-gray-800 mb-3">${titles[currentMode]}</h2>
+                        <p class="text-gray-600 text-lg">${descriptions[currentMode]}</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        async function sendMessage() {
+            const input = document.getElementById('chatInput');
+            const question = input.value.trim();
+            
+            if (!question) return;
+
+            if (!currentChatId) {
+                currentChatId = generateChatId();
+                chatTitle = generateChatTitle(question);
+            }
+
+            const chatDiv = document.getElementById('chatMessages');
+            
+            addMessage(question, 'user');
+            input.value = '';
+
+            const loadingId = 'loading-' + Date.now();
+            chatDiv.innerHTML += `
+                <div id="${loadingId}" class="max-w-4xl mx-auto mb-6 message-fade-in">
+                    <div class="flex items-start gap-4">
+                        <div class="w-10 h-10 rounded-xl gradient-bg flex items-center justify-center text-white flex-shrink-0 font-bold shadow-md">AI</div>
+                        <div class="flex-1 bg-white rounded-2xl p-5 shadow-md border border-gray-100">
+                            <div class="flex items-center gap-3">
+                                <div class="w-5 h-5 border-3 border-blue-600 border-t-transparent rounded-full loading"></div>
+                                <span class="text-gray-600 text-sm font-medium">Processing your query...</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            chatDiv.scrollTop = chatDiv.scrollHeight;
+
+            try {
+                const modeMap = { 'rag': 'rag', 'direct': 'direct', 'web': 'web' };
+                
+                const response = await fetch(`${API_BASE}/query`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        question: question,
+                        model: currentModel,
+                        mode: modeMap[currentMode],
+                        top_k: 3
+                    })
+                });
+
+                const data = await response.json();
+                document.getElementById(loadingId)?.remove();
+                
+                if (response.ok) {
+                    addMessage(data.answer, 'bot', data.sources, data.mode_used);
+                    setTimeout(() => autoSaveChat(), 500);
+                } else {
+                    addMessage(`Error: ${data.detail}`, 'bot');
+                }
+            } catch (error) {
+                document.getElementById(loadingId)?.remove();
+                addMessage(`Error: ${error.message}`, 'bot');
+            }
+        }
+
+        function addMessage(text, sender, sources = null, modeUsed = null) {
+            const chatDiv = document.getElementById('chatMessages');
+            const isUser = sender === 'user';
+            
+            const timestamp = new Date().toLocaleTimeString('en-US', { 
+                hour: '2-digit', 
+                minute: '2-digit' 
+            });
+            
+            currentMessages.push({
+                text, sender, sources: sources || [], mode_used: modeUsed,
+                timestamp: new Date().toISOString()
+            });
+            
+            const processedText = formatMessageWithCode(text, isUser);
+            
+            let sourcesHtml = '';
+            if (sources && sources.length > 0) {
+                sourcesHtml = '<div class="mt-4 space-y-2">';
+                sources.forEach((source, idx) => {
+                    const relevance = (source.relevance * 100).toFixed(1);
+                    sourcesHtml += `
+                        <div class="bg-blue-50 border-l-4 border-blue-500 rounded-lg p-3 text-xs">
+                            <div class="font-semibold text-blue-900 mb-1">📌 Source ${idx + 1} • ${relevance}% relevant</div>
+                            <div class="text-gray-700">${escapeHtml(source.text)}</div>
+                            ${source.metadata.url ? `<a href="${source.metadata.url}" target="_blank" class="text-blue-600 hover:text-blue-800 hover:underline mt-2 inline-flex items-center gap-1 font-medium">🔗 View Source</a>` : ''}
+                        </div>
+                    `;
+                });
+                sourcesHtml += '</div>';
+            }
+
+            const messageId = 'msg-' + Date.now();
+            
+            const actionButtons = isUser ? `
+                <button onclick="editMessage('${messageId}')" class="absolute top-3 right-3 p-2 bg-white text-blue-600 rounded-lg hover:bg-blue-50 text-xs font-medium opacity-0 group-hover:opacity-100 transition-all shadow-sm border border-blue-200">
+                    ✏️ Edit
+                </button>
+            ` : `
+                <button onclick="copyMessage('${messageId}')" class="absolute top-3 right-3 p-2 bg-white text-gray-700 rounded-lg hover:bg-gray-50 text-xs font-medium opacity-0 group-hover:opacity-100 transition-all shadow-sm border border-gray-200">
+                    📋 Copy
+                </button>
+            `;
+            
+            const messageHtml = `
+                <div class="max-w-4xl mx-auto mb-6 group message-fade-in" id="${messageId}" data-original-text="${escapeHtml(text).replace(/"/g, '&quot;')}">
+                    <div class="flex items-start gap-4 ${isUser ? 'flex-row-reverse' : ''}">
+                        <div class="w-10 h-10 rounded-xl ${isUser ? 'bg-gradient-to-br from-gray-700 to-gray-900' : 'gradient-bg'} flex items-center justify-center text-white flex-shrink-0 font-bold shadow-md">
+                            ${isUser ? '👤' : 'AI'}
+                        </div>
+                        <div class="flex-1 ${isUser ? 'bg-gradient-to-br from-blue-600 to-blue-700 text-white' : 'bg-white'} rounded-2xl p-5 relative shadow-md border ${isUser ? 'border-blue-700' : 'border-gray-100'}">
+                            ${actionButtons}
+                            <div class="message-content pr-20">${processedText}</div>
+                            <div class="edit-area hidden">
+                                <textarea class="w-full p-4 border-2 border-gray-300 rounded-xl resize-none bg-white text-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-transparent" rows="3"></textarea>
+                                <div class="flex gap-2 mt-3">
+                                    <button onclick="saveEdit('${messageId}')" class="px-5 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 font-medium shadow-md">
+                                        ✓ Save & Resend
+                                    </button>
+                                    <button onclick="cancelEdit('${messageId}')" class="px-5 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600 font-medium shadow-md">
+                                        ✕ Cancel
+                                    </button>
+                                </div>
+                            </div>
+                            ${sourcesHtml}
+                            <div class="text-xs ${isUser ? 'text-blue-100' : 'text-gray-500'} mt-3 font-medium">${timestamp}</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            chatDiv.innerHTML += messageHtml;
+            
+            document.querySelectorAll(`#${messageId} pre code`).forEach((block) => {
+                hljs.highlightElement(block);
+            });
+            
+            chatDiv.scrollTop = chatDiv.scrollHeight;
+        }
+
+        function formatMessageWithCode(text, isUser) {
+            const codeBlockRegex = /```(\w+)?\n([\s\S]*?)```/g;
+            
+            let formattedText = text;
+            let codeBlocks = [];
+            let blockIndex = 0;
+            
+            formattedText = formattedText.replace(codeBlockRegex, (match, language, code) => {
+                const lang = language || 'code';
+                const codeId = 'code-' + Math.random().toString(36).substr(2, 9);
+                const placeholder = `__CODE_BLOCK_${blockIndex}__`;
+                
+                codeBlocks.push({ id: codeId, language: lang, code: code.trim(), placeholder: placeholder });
+                blockIndex++;
+                return placeholder;
+            });
+            
+            formattedText = escapeHtml(formattedText);
+            
+            // Format markdown
+            formattedText = formattedText.replace(/\*\*(.+?)\*\*/g, '<strong class="font-bold">$1</strong>');
+            formattedText = formattedText.replace(/^### (.+)$/gm, '<h3 class="text-lg font-bold mt-4 mb-2">$1</h3>');
+            formattedText = formattedText.replace(/^## (.+)$/gm, '<h2 class="text-xl font-bold mt-4 mb-2">$1</h2>');
+            formattedText = formattedText.replace(/^# (.+)$/gm, '<h1 class="text-2xl font-bold mt-4 mb-2">$1</h1>');
+            
+            formattedText = formattedText.replace(/^(\d+)\.\s+\*\*(.+?)\*\*:\s*(.+)$/gm, 
+                '<div class="ml-4 mb-2"><span class="font-bold">$1. $2:</span> $3</div>');
+            formattedText = formattedText.replace(/^(\d+)\.\s+(.+)$/gm, '<div class="ml-4 mb-1">$1. $2</div>');
+            
+            formattedText = formattedText.replace(/^[•\-\*]\s+\*\*(.+?)\*\*:\s*(.+)$/gm, 
+                '<div class="ml-4 mb-2"><span class="font-bold">• $1:</span> $2</div>');
+            formattedText = formattedText.replace(/^[•\-\*]\s+(.+)$/gm, '<div class="ml-4 mb-1">• $1</div>');
+            
+            formattedText = formattedText.replace(/\n\n/g, '<br><br>');
+            formattedText = formattedText.replace(/\n/g, '<br>');
+            
+            codeBlocks.forEach(block => {
+                const codeBlockHtml = `
+                    <div class="my-4 rounded-xl overflow-hidden border border-gray-700 shadow-lg">
+                        <div class="flex items-center justify-between bg-gray-800 px-4 py-3">
+                            <span class="text-gray-300 text-sm font-semibold">${block.language}</span>
+                            <button onclick="copyCode('${block.id}')" class="px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-white text-sm font-medium transition-colors">
+                                📋 Copy Code
+                            </button>
+                        </div>
+                        <div class="bg-gray-900">
+                            <pre class="!m-0 !bg-transparent"><code id="${block.id}" class="language-${block.language}">${escapeHtml(block.code)}</code></pre>
+                        </div>
+                    </div>
+                `;
+                formattedText = formattedText.replace(block.placeholder, codeBlockHtml);
+            });
+            
+            return formattedText;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function copyCode(codeId) {
+            const codeElement = document.getElementById(codeId);
+            if (!codeElement) return;
+            
+            const code = codeElement.textContent || codeElement.innerText;
+            const button = codeElement.closest('.my-4')?.querySelector('button');
+            
+            if (navigator.clipboard) {
+                navigator.clipboard.writeText(code)
+                    .then(() => showCopied(button))
+                    .catch(() => fallbackCopy(code, button));
+            } else {
+                fallbackCopy(code, button);
+            }
+        }
+
+        function copyMessage(messageId) {
+            const messageElement = document.getElementById(messageId);
+            if (!messageElement) return;
+            
+            const contentElement = messageElement.querySelector('.message-content');
+            if (!contentElement) return;
+            
+            const text = contentElement.innerText || contentElement.textContent;
+            const button = messageElement.querySelector('button[onclick*="copyMessage"]');
+            
+            if (navigator.clipboard) {
+                navigator.clipboard.writeText(text)
+                    .then(() => showCopied(button))
+                    .catch(() => fallbackCopy(text, button));
+            } else {
+                fallbackCopy(text, button);
+            }
+        }
+
+        function fallbackCopy(text, button) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            
+            try {
+                document.execCommand('copy');
+                showCopied(button);
+            } catch (err) {
+                console.error('Copy failed:', err);
+            }
+            
+            document.body.removeChild(textarea);
+        }
+
+        function showCopied(button) {
+            if (!button) return;
+            
+            const originalText = button.innerHTML;
+            button.innerHTML = '✓ Copied!';
+            button.style.backgroundColor = '#10b981';
+            
+            setTimeout(() => {
+                button.innerHTML = originalText;
+                button.style.backgroundColor = '';
+            }, 2000);
+        }
+
+        // Edit Functions
+        function editMessage(messageId) {
+            const messageElement = document.getElementById(messageId);
+            const contentDiv = messageElement.querySelector('.message-content');
+            const editArea = messageElement.querySelector('.edit-area');
+            const textarea = editArea.querySelector('textarea');
+            
+            const originalText = messageElement.getAttribute('data-original-text');
+            const decodedText = new DOMParser().parseFromString(originalText, 'text/html').body.textContent;
+            
+            contentDiv.classList.add('hidden');
+            editArea.classList.remove('hidden');
+            
+            textarea.value = decodedText;
+            textarea.focus();
+        }
+
+        function cancelEdit(messageId) {
+            const messageElement = document.getElementById(messageId);
+            const contentDiv = messageElement.querySelector('.message-content');
+            const editArea = messageElement.querySelector('.edit-area');
+            
+            contentDiv.classList.remove('hidden');
+            editArea.classList.add('hidden');
+        }
+
+        async function saveEdit(messageId) {
+            const messageElement = document.getElementById(messageId);
+            const textarea = messageElement.querySelector('textarea');
+            const newText = textarea.value.trim();
+            
+            if (!newText) {
+                alert('Message cannot be empty');
+                return;
+            }
+            
+            let nextElement = messageElement.nextElementSibling;
+            while (nextElement) {
+                const toRemove = nextElement;
+                nextElement = nextElement.nextElementSibling;
+                toRemove.remove();
+            }
+            
+            const contentDiv = messageElement.querySelector('.message-content');
+            const editArea = messageElement.querySelector('.edit-area');
+            
+            contentDiv.innerHTML = formatMessageWithCode(newText, true);
+            messageElement.setAttribute('data-original-text', escapeHtml(newText).replace(/"/g, '&quot;'));
+            
+            contentDiv.classList.remove('hidden');
+            editArea.classList.add('hidden');
+            
+            document.getElementById('chatInput').value = newText;
+            sendMessage();
+        }
+
+        // Auto-save
+        async function autoSaveChat() {
+            if (!currentChatId || currentMessages.length === 0) return;
+
+            try {
+                await fetch(`${API_BASE}/chat/save`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        chat_id: currentChatId,
+                        title: chatTitle,
+                        messages: currentMessages,
+                        mode: currentMode
+                    })
+                });
+                
+                await loadChatHistory();
+            } catch (error) {
+                console.error('Auto-save failed');
+            }
+        }
+
+        // Chat History
+        async function loadChatHistory() {
+            try {
+                const response = await fetch(`${API_BASE}/chat/list`);
+                const data = await response.json();
+                
+                const historyDiv = document.getElementById('chatHistory');
+                
+                const filteredChats = data.chats.filter(chat => chat.mode === currentMode);
+                
+                if (filteredChats.length === 0) {
+                    const modeNames = { rag: 'Document Analysis', direct: 'Direct Chat', web: 'Web Research' };
+                    historyDiv.innerHTML = `<div class="text-xs text-gray-400 text-center py-6 italic">No ${modeNames[currentMode]} conversations yet</div>`;
+                    return;
+                }
+
+                historyDiv.innerHTML = filteredChats.map(chat => `
+                    <div class="chat-item rounded-lg p-3 cursor-pointer relative group" onclick="loadChat('${chat.chat_id}')">
+                        <div class="text-sm font-medium text-white truncate pr-8">${chat.title}</div>
+                        <div class="text-xs text-gray-400 mt-1.5 flex items-center gap-2">
+                            <span>💬 ${chat.message_count} messages</span>
+                        </div>
+                        <button onclick="event.stopPropagation(); deleteChat('${chat.chat_id}')" 
+                                class="absolute right-2 top-3 opacity-0 group-hover:opacity-100 text-gray-400 hover:text-red-400 transition-all p-1.5 hover:bg-gray-700 rounded">
+                            🗑️
+                        </button>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('Error loading history');
+            }
+        }
+
+        async function loadChat(chatId) {
+            try {
+                const response = await fetch(`${API_BASE}/chat/${chatId}`);
+                const chat = await response.json();
+                
+                currentChatId = chat.chat_id;
+                currentMessages = chat.messages;
+                chatTitle = chat.title;
+                
+                const chatDiv = document.getElementById('chatMessages');
+                chatDiv.innerHTML = '';
+                
+                chat.messages.forEach(msg => {
+                    addMessage(msg.text, msg.sender, msg.sources, msg.mode_used);
+                });
+            } catch (error) {
+                alert('Error loading chat');
+            }
+        }
+
+        async function deleteChat(chatId) {
+            if (!confirm('Delete this conversation? This action cannot be undone.')) return;
+
+            try {
+                await fetch(`${API_BASE}/chat/${chatId}`, { method: 'DELETE' });
+                loadChatHistory();
+                
+                if (chatId === currentChatId) {
+                    newChat();
+                }
+            } catch (error) {
+                alert('Error deleting chat');
+            }
+        }
+
+        // Mobile Sidebar Toggle
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('hidden-mobile');
+        }
+
+        // RAG Functions
+        async function handlePDFUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const statusDiv = document.getElementById('pdfStatus');
+            statusDiv.innerHTML = '<p class="text-blue-600 font-medium">⏳ Processing PDF document...</p>';
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            try {
+                const response = await fetch(`${API_BASE}/upload-pdf`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+                
+                if (response.ok) {
+                    statusDiv.innerHTML = `<p class="text-green-600 font-medium">✅ Successfully created ${data.chunks_created} knowledge chunks</p>`;
+                    loadStats();
+                } else {
+                    statusDiv.innerHTML = `<p class="text-red-600 font-medium">❌ ${data.detail}</p>`;
+                }
+            } catch (error) {
+                statusDiv.innerHTML = `<p class="text-red-600 font-medium">❌ Error: ${error.message}</p>`;
+            }
+        }
+
+        async function ingestWebsite() {
+            const url = document.getElementById('websiteUrl').value.trim();
+            if (!url) {
+                alert('Please enter a valid website URL');
+                return;
+            }
+
+            const statusDiv = document.getElementById('websiteStatus');
+            statusDiv.innerHTML = '<p class="text-blue-600 font-medium">⏳ Indexing website content...</p>';
+
+            try {
+                const response = await fetch(`${API_BASE}/ingest-website`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url })
+                });
+
+                const data = await response.json();
+                
+                if (response.ok) {
+                    statusDiv.innerHTML = `<p class="text-green-600 font-medium">✅ Successfully created ${data.chunks_created} knowledge chunks</p>`;
+                    document.getElementById('websiteUrl').value = '';
+                    loadStats();
+                } else {
+                    statusDiv.innerHTML = `<p class="text-red-600 font-medium">❌ ${data.detail}</p>`;
+                }
+            } catch (error) {
+                statusDiv.innerHTML = `<p class="text-red-600 font-medium">❌ Error: ${error.message}</p>`;
+            }
+        }
+
+        async function loadStats() {
+            try {
+                const response = await fetch(`${API_BASE}/stats`);
+                const data = await response.json();
+                document.getElementById('totalChunks').textContent = data.total_chunks || 0;
+            } catch (error) {
+                console.error('Error loading stats');
+            }
+        }
+
+        async function resetDatabase() {
+            if (!confirm('Are you sure you want to clear all documents? This action cannot be undone.')) return;
+
+            try {
+                await fetch(`${API_BASE}/reset`, { method: 'DELETE' });
+                alert('✅ Document database cleared successfully');
+                loadStats();
+            } catch (error) {
+                alert('❌ Error clearing database');
+            }
+        }
+    </script>
+</body>
+</html>
